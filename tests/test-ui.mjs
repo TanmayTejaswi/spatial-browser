@@ -98,6 +98,7 @@ test('Two-level Explorer controls, overview/detail landmarks, dialog semantics, 
     'empty-state', 'no-results-state', 'details-panel', 'details-url-field', 'details-source-field',
     'details-source', 'details-actions', 'details-parent', 'details-children', 'reopen-btn', 'details-close-btn'
   ]) assert(html.includes(`id="${id}"`), `Missing ${id}`);
+  assert(!html.includes('study-controller-btn') && !html.includes('study-modal') && !html.includes('study-recording-banner'), 'User Study UI must be removed');
   assert(html.includes('id="details-parent" type="button"'), 'Parent lineage must be a keyboard-operable button');
   assert(html.includes('aria-modal="true" aria-labelledby="modal-title" aria-describedby="modal-description"'), 'Clear dialog needs an accessible name and description');
   assert(html.indexOf('src="storage.js"') < html.indexOf('src="ui-logic.js"'), 'Storage helper must load first');
@@ -110,6 +111,8 @@ test('Extension markup and dynamic rendering keep CSP, XSS safety, and download-
   assert(!/\son[a-z]+\s*=\s*['"][^'"]*['"]/i.test(html), 'Inline event handler found');
   assert(!appJs.includes('.innerHTML') && !appJs.includes('.outerHTML'), 'Unsafe HTML injection API found');
   assert(appJs.includes("setAttribute('marker-end', 'url(#branch-arrow)')"), 'Rendered connectors must show direction');
+  assert(appJs.includes("document.createElementNS(SVG_NS, 'title')"), 'SVG map nodes should provide full-title hover tooltips');
+  assert(appJs.includes("'node-download-arrow'"), 'Download nodes must render a distinct download icon in the SVG map');
   assert(appJs.includes("elClearModal.addEventListener('keydown'"), 'Modal needs keyboard focus containment');
   assert(appJs.includes('api.runtime.sendMessage'), 'Clear operation must be serialized by the background context');
   assert(appJs.includes('if (uiLogic.isDownloadNode(node)) return;'), 'Download nodes must never invoke page reopening');

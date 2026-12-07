@@ -6,6 +6,28 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [2.2.0] — 2026-12-07
+
+Maintenance and reliability release focused on reliable real-world download attribution inside the Research Tree SVG map, fast multi-tab parent-child clustering, and removing the built-in in-extension Study Mode UI/runtime so paper-and-pencil evaluations run on an uncluttered product interface.
+
+### Changed & Enhanced
+- **Download Attribution & SVG Visualization:**
+  - Updated `NavigationTracker` download provenance resolution to handle real-world browser behavior: origin-only `strict-origin-when-cross-origin` referrers on CDN images and PDFs, in-tab PDF viewer saves where `referrer` is empty but the file URL matches an active or uniquely open tab, `blob:`/`data:` image and file downloads, and `in_progress` -> `complete` delta caching across tab switches.
+  - Preserved strict privacy and safety boundaries: raw CDN URLs and local filesystem paths are never stored, explicit `rel="noreferrer"` external downloads still fall back to `"Source unavailable"`, and ambiguous multi-tab URL matches never guess a parent.
+  - Added distinct download badge icons (`.node-download-arrow`) and untruncated source/time subtitles inside the Detail View SVG map (`#map-svg`), plus full-title SVG `<title>` hover tooltips and download counts in the header badge.
+- **Fast Tab Clustering & Closed-Opener Resilience:**
+  - Synchronized child tab opener resolution with in-flight opener tab queues (`tabQueues` / `pendingOpenerSettlements`) and added `recentClosedTabNodes` fallback so rapidly spawned `target="_blank"` child pages stay clustered under their opener even when the opener closes before child commits settle.
+
+### Removed
+- **Built-in User Study UI & Runtime:**
+  - Removed the header **Study Mode** button, active recording banner, in-app study modal/questionnaire controls, background `StudyManager` wiring, `study-corpus.js`, `study-manager.js`, and `tests/test-study.mjs` so usability evaluations conducted with pen and paper interact solely with the clean Spatial Browser History interface.
+
+### Verification
+- `npm test` passing **69 passed, 0 failed** (`12` build/manifest, `39` tracker/storage, `14` UI, `4` branching/layout).
+- Cross-browser runtime E2E verified with **0 errors, 0 warnings** in **Google Chrome `158.0.8127.108`** and **Mozilla Firefox `161.0.1`**.
+
+---
+
 ## [2.1.0] — 2026-11-21
 
 Feature and stabilization release repairing visible branching geometry, securing web-page titles against internal extension updates, expanding the automated test suite to 80 tests, and adding an opt-in privacy-preserving user study controller.

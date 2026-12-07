@@ -1,15 +1,15 @@
 ============================================================================
 TASK 12: MOZILLA FIREFOX RUNTIME ACCEPTANCE RUN
-Timestamp: 2026-11-16 03:30:06
+Timestamp: 2026-12-07 20:04:52
 Declared Manifest Minimum Floor: Firefox 115.0+
 ============================================================================
-[INIT] Local test HTTP server started at http://127.0.0.1:60211 (and http://localhost:60211)
-[INIT] Secondary CDN file server started at http://127.0.0.1:60212
-[INIT] Connected to Mozilla Firefox 160.0 (x64 Windows) via Marionette (Declared Floor: Firefox 115.0+).
+[INIT] Local test HTTP server started at http://127.0.0.1:54395 (and http://localhost:54395)
+[INIT] Secondary CDN file server started at http://127.0.0.1:54396
+[INIT] Connected to Mozilla Firefox 161.0.1 (x64 Windows) via Marionette (Declared Floor: Firefox 115.0+).
 
 --- STEP 1: Unpacked Extension Installation & Toolbar Setup ---
 [PASS] Temporary unpacked extension installed successfully (Addon ID: spatial-browser-history@term-project.local).
-[PASS] Toolbar action button pinned to nav-bar (Element ID: 963759c4-c88a-48c0-b665-58a5f29cfdfd).
+[PASS] Toolbar action button pinned to nav-bar (Element ID: ef048324-bb51-44f7-879b-3c82ebc69d80).
 
 --- STEP 2: Invoke Actual Toolbar Action with Browser Click & Verify Existing Tab Focus ---
 [PASS] Browser Action 1 (WebDriver:ElementClick): totalTabs=2 (was 1), selected='moz-extension://d14e130f-9ddc-4a9b-8f3e-spatial000001/index.html'
@@ -24,45 +24,45 @@ Declared Manifest Minimum Floor: Firefox 115.0+
   [3f] Updating location.hash to #section1...
   [3g] History API route update (pushState to /target/spa-route)...
   [3h] Navigating to /opener and opening /child tab...
-  [3h] Child tab confirmed at http://127.0.0.1:60211/child. Closing child tab...
+  [3h] Child tab confirmed at http://127.0.0.1:54395/child. Closing child tab...
   [3i] Navigating via unknown/closed opener from untracked about:blank...
-  [3i] Unknown-opener child tab confirmed at http://127.0.0.1:60211/unknown-parent. Closing child tab...
+  [3i] Unknown-opener child tab confirmed at http://127.0.0.1:54395/unknown-parent. Closing child tab...
 
 [VISIT COUNT AUDIT - PRE-REOPEN]
   Stored visits in local storage: 7
-    - [node_1794767415160_fwvnzy] url=http://127.0.0.1:60211/page1, parent=None, children=['node_1794767416244_oz2fpj'], checkpoint=True, title='Page One'
-    - [node_1794767416244_oz2fpj] url=http://127.0.0.1:60211/page2, parent=node_1794767415160_fwvnzy, children=['node_1794767417277_9if2z8'], checkpoint=False, title='Page Two'
-    - [node_1794767417277_9if2z8] url=http://127.0.0.1:60211/target#section1, parent=node_1794767416244_oz2fpj, children=['node_1794767420318_ixltst'], checkpoint=False, title='Updated Target Title'
-    - [node_1794767420318_ixltst] url=http://127.0.0.1:60211/target/spa-route, parent=node_1794767417277_9if2z8, children=['node_1794767421368_0v2wp6'], checkpoint=False, title='Updated Target Title'
-    - [node_1794767421368_0v2wp6] url=http://127.0.0.1:60211/opener, parent=node_1794767420318_ixltst, children=['node_1794767422444_4nk5d0'], checkpoint=False, title='Opener Page'
-    - [node_1794767422444_4nk5d0] url=http://127.0.0.1:60211/child, parent=node_1794767421368_0v2wp6, children=[], checkpoint=False, title='Child Page'
-    - [node_1794767426180_j0p8ct] url=http://127.0.0.1:60211/unknown-parent, parent=None, children=[], checkpoint=True, title='Unknown Parent Page'
+    - [node_1796641500426_x6xliw] url=http://127.0.0.1:54395/page1, parent=None, children=['node_1796641501486_3npxd6'], checkpoint=True, title='Page One'
+    - [node_1796641501486_3npxd6] url=http://127.0.0.1:54395/page2, parent=node_1796641500426_x6xliw, children=['node_1796641502519_eazeh7'], checkpoint=False, title='Page Two'
+    - [node_1796641502519_eazeh7] url=http://127.0.0.1:54395/target#section1, parent=node_1796641501486_3npxd6, children=['node_1796641505545_5fkrxg'], checkpoint=False, title='Updated Target Title'
+    - [node_1796641505545_5fkrxg] url=http://127.0.0.1:54395/target/spa-route, parent=node_1796641502519_eazeh7, children=['node_1796641506564_200vhe'], checkpoint=False, title='Updated Target Title'
+    - [node_1796641506564_200vhe] url=http://127.0.0.1:54395/opener, parent=node_1796641505545_5fkrxg, children=['node_1796641507623_5q1ihc'], checkpoint=False, title='Opener Page'
+    - [node_1796641507623_5q1ihc] url=http://127.0.0.1:54395/child, parent=node_1796641506564_200vhe, children=[], checkpoint=False, title='Child Page'
+    - [node_1796641511534_zlp7ar] url=http://127.0.0.1:54395/unknown-parent, parent=None, children=[], checkpoint=True, title='Unknown Parent Page'
 [PASS] Verified Page 1: Root checkpoint with parentNodeId: null.
 [PASS] Verified same-tab navigation: Page 2 parent is Page 1, Page 1 childNodeIds includes Page 2.
 [PASS] Verified redirect destination: /target parent is Page 2.
 [PASS] Verified reload deduplication: Exactly 1 node stored for /target despite reload.
 [PASS] Verified dynamic title update: node title updated in place to 'Updated Target Title'.
-[PASS] Verified anchor fragment: Updated node URL to 'http://127.0.0.1:60211/target#section1' without creating extra visit.
+[PASS] Verified anchor fragment: Updated node URL to 'http://127.0.0.1:54395/target#section1' without creating extra visit.
 [PASS] Verified SPA route (pushState): /target/spa-route parent is /target.
-[PASS] Verified opener relationship: /child parent is /opener (node_1794767421368_0v2wp6), opener children include child.
+[PASS] Verified opener relationship: /child parent is /opener (node_1796641506564_200vhe), opener children include child.
 [PASS] Verified unknown/closed opener: /unknown-parent recorded as root checkpoint (parentNodeId: null, isCheckpoint: true, childNodeIds: []).
   Overview state before reopen: {'overviewHidden': False, 'detailHidden': True, 'zoomHidden': True, 'cardCount': 2, 'badge': '2 Research Trees · 7 Visits'}
-  Opened Detail View for tree_node_1794767415160_fwvnzy: rendered SVG nodes=6
+  Opened Detail View for tree_node_1796641500426_x6xliw: rendered SVG nodes=6
 
 --- STEP 4: Select Closed Child Node via Browser Input & Explicitly Audit Reopened Visit Count ---
   Child node position after fit view: (1151.2416381835938, 501.20001220703125)
-[PASS] Selected closed child node via browser pointer click: title='Child Page', url='http://127.0.0.1:60211/child'
-[PASS] Reopened saved URL in new tab: http://127.0.0.1:60211/child
+[PASS] Selected closed child node via browser pointer click: title='Child Page', url='http://127.0.0.1:54395/child'
+[PASS] Reopened saved URL in new tab: http://127.0.0.1:54395/child
 
 [VISIT COUNT AUDIT - POST-REOPEN]
   Stored visits in local storage: 8 (initial: 7, +1 from reopened tab)
-  New visit recorded: [node_1794767431062_acbp1m] url=http://127.0.0.1:60211/child, parent=None
+  New visit recorded: [node_1796641516203_asmcht] url=http://127.0.0.1:54395/child, parent=None
   Overview after reopen: 3 tree cards (3 Research Trees · 8 Visits)
 [PASS] Explicit visit-count change & strict tree isolation proven: 7 visits (2 trees) -> 8 visits (3 trees), Detail View stays scoped to 6 nodes.
 
 --- STEP 5: Prove Overview/Detail Search, Restoration & Non-Distorting Time Filtering ---
   [Overview Search] Typing 'target' into #search-input via WebDriver:ElementSendKeys...
-  Base active visit count inside tree_node_1794767415160_fwvnzy: 6
+  Base active visit count inside tree_node_1796641500426_x6xliw: 6
   [Detail Search] Typing 'target' into #search-input via WebDriver:ElementSendKeys...
   [Detail Search 'target'] Input: 'target', Badge: '2 of 6 matching (+2 context)', matches: 2, context ancestors: 2
   [Clear Search] Input value: '', Restored badge: '6 nodes', node count: 6
@@ -93,9 +93,9 @@ Declared Manifest Minimum Floor: Firefox 115.0+
 
 --- STEP 6.5: Task 11 Core Scenarios: Sibling Branching & Download Provenance ---
   [6.5a] Exercising Sibling Branching: /wiki -> /source-a -> Back -> /source-b...
-[PASS] Sibling Branching Proven: Source A (node_1794767449834_xavupr) and Source B (node_1794767451904_bd4yt2) are siblings under Wikipedia (node_1794767448800_8qi8ei) in tree tree_node_1794767448800_8qi8ei.
+[PASS] Sibling Branching Proven: Source A (node_1796641534716_6prqor) and Source B (node_1796641536781_kja1z7) are siblings under Wikipedia (node_1796641533688_b6xib5) in tree tree_node_1796641533688_b6xib5.
   [6.5b] Exercising Distinct-Host Download Provenance from http://localhost/download-portal to http://127.0.0.1 CDN...
-[PASS] Distinct-Host Download Provenance Proven: research_paper.pdf (final URL hostname: 127.0.0.1) attached to source portal node_1794767452968_a7ayd0 (originDomain: localhost), raw URL/CDN omitted.
+[PASS] Distinct-Host Download Provenance Proven: research_paper.pdf (final URL hostname: 127.0.0.1) attached to source portal node_1796641540677_tb7c4f (originDomain: localhost), raw URL/CDN omitted.
   [6.5c] Exercising Unattributed Download (no referrer)...
 [PASS] Unattributed Download Proven: dataset.zip recorded with parentNodeId: null, originDomain: 'Source unavailable'.
   [6.5d] Exercising Ambiguous Referrer Download (|M|=2 matches)...
@@ -103,7 +103,7 @@ Declared Manifest Minimum Floor: Firefox 115.0+
   [6.5e] Verifying Task 12 Research Tree Explorer UI (cards, unattributed shelf, sibling fan, download provenance)...
   [Task 12 Overview] cards=2, unattributed items=2
   [Wiki Detail] count=6, coords={'count': 6, 'wiki': {'x': 80, 'y': 131}, 'a': {'x': 350, 'y': 80}, 'b': {'x': 350, 'y': 182}}
-  [Download Detail] ui={'exists': True, 'nodeText': 'research_paper.pdfDownloaded from localhost • j…', 'panelHidden': False, 'sourceHidden': False, 'sourceText': 'Downloaded from localhost', 'urlHidden': True, 'actionsHidden': True}
+  [Download Detail] ui={'exists': True, 'nodeText': 'Download: research_paper.pdf\nDownloaded from localhost • just nowresearch_paper.pdfDownloaded from localhost • just now', 'panelHidden': False, 'sourceHidden': False, 'sourceText': 'Downloaded from localhost', 'urlHidden': True, 'actionsHidden': True}
 
 --- STEP 6.5f: Live Desktop (1280x800) & Narrow (420x800) Responsive Layout Checks & Screenshots ---
   [Firefox Responsive Detail Desktop] {'vw': 1280, 'vh': 800, 'scrollWidth': 1280, 'clipped': [], 'headerSearch': {'left': 536, 'top': 10, 'width': 340, 'height': 31}, 'timeFilter': {'left': 888, 'top': 10, 'width': 165, 'height': 31}, 'clearBtn': {'left': 1181, 'top': 13, 'width': 79, 'height': 26}, 'details': {'backBtn': {'left': 20, 'top': 12, 'width': 133, 'height': 26}, 'zoomControls': {'left': 1065, 'top': 11, 'width': 103, 'height': 30}, 'mapContainer': {'left': 0, 'top': 52, 'width': 1280, 'height': 748}, 'detailsPanelVisible': True, 'detailsPanel': {'left': 920, 'top': 52, 'width': 360, 'height': 748}}}
@@ -124,16 +124,16 @@ Declared Manifest Minimum Floor: Firefox 115.0+
 --- STEP 8: Browser Process Restart & Multi-Node Session Persistence ---
   [8a] Exercising multi-node session navigation in fresh live tab (/restart-step1 -> /restart-step2 -> /restart-step3)...
   Pre-restart node count stored in SQLite: 12
-  Pre-restart tab 8 historyStack: ['node_1794767469650_jmg4hd', 'node_1794767470723_lthcwp', 'node_1794767471755_shqvak'] (length 3)
+  Pre-restart tab 8 historyStack: ['node_1796641557214_8gg1kf', 'node_1796641558283_ningrb', 'node_1796641559319_nylie3'] (length 3)
 [PASS] Pre-restart multi-node baseline verified: tab 8 has 3-node history stack.
   [8b] Terminating Firefox process for full browser restart...
   Firefox process terminated cleanly.
   Relaunching Firefox with persistent profile and live tab...
-  Reconnected to restarted Mozilla Firefox 160.0.
+  Reconnected to restarted Mozilla Firefox 161.0.1.
   Post-restart stored node count in SQLite: 12 (was 12)
-  Post-restart live tab state: stack=['node_1794767471755_shqvak'], index=0, baselineEstablished=True
+  Post-restart live tab state: stack=['node_1796641559319_nylie3'], index=0, baselineEstablished=True
 [PASS] Verified Browser Restart: Live tab with multi-node session collapsed to single-node baseline [step3], stored graph remains completely intact.
-  Post-restart Overview: 3 cards (3 Research Trees · 9 Visits); Detail View for tree_node_1794767469650_jmg4hd: 3 nodes (3 nodes)
+  Post-restart Overview: 3 cards (3 Research Trees · 9 Visits · 3 Downloads); Detail View for tree_node_1796641557214_8gg1kf: 3 nodes (3 nodes)
 [PASS] Verified Task 12 UI reconciliation: Overview & Detail View accurately render persisted Research Trees after restart.
 
 --- STEP 9: Error Log Audit & Persistence (Post-Restart Phase) ---
@@ -143,8 +143,8 @@ Declared Manifest Minimum Floor: Firefox 115.0+
 [PASS] Post-restart error audit passed with 0 errors and 0 warnings.
 
 --- STEP 10: Cross-Browser Comparison & Evaluation ---
-  [FIREFOX 160.0 RUNTIME EVALUATION (Minimum Supported Floor: Firefox 115.0+)]
-  - Extension Loading: Validated via Addon:Install in Mozilla Firefox 160.0.
+  [FIREFOX 161.0.1 RUNTIME EVALUATION (Minimum Supported Floor: Firefox 115.0+)]
+  - Extension Loading: Validated via Addon:Install in Mozilla Firefox 161.0.1.
   - Toolbar Action Open-or-Focus: Exact parity; first browser UI click opens map tab, repeat click focuses existing map without duplication.
   - Navigation Topology: Exact parity across same-tab, redirects, reloads, title updates, fragments,
     SPA routes (pushState), known-opener tabs, and unknown/closed opener fallback (root checkpoint, parentNodeId: null).
@@ -164,5 +164,5 @@ Declared Manifest Minimum Floor: Firefox 115.0+
   - Error Telemetry: Exact parity; 0 extension errors, 0 warnings across both live and restart phases.
 
 ============================================================================
-ALL EXECUTED MOZILLA FIREFOX 160.0 INTERACTIVE CHECKS PASSED (0 FAILURES)
+ALL EXECUTED MOZILLA FIREFOX 161.0.1 INTERACTIVE CHECKS PASSED (0 FAILURES)
 ============================================================================

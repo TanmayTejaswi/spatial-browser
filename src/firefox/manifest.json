@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Spatial Browser History",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "description": "Retrace research and browsing paths through an interactive spatial node graph.",
   "browser_specific_settings": {
     "gecko": {
@@ -19,8 +19,6 @@
     "scripts": [
       "launch.js",
       "storage.js",
-      "study-corpus.js",
-      "study-manager.js",
       "tracker.js",
       "background-messages.js",
       "background.js"

@@ -1512,6 +1512,201 @@ await test('Clear Map removes graph, tab state, downloadNodeMap, and V1 backup',
   assert.strictEqual(memoryStore._dump()[BACKUP_KEY], undefined, 'Clear Map must remove V1 backup');
 });
 
+// 28. Rapid target="_blank" Child Opening + Opener Closing Under Delayed Storage Writes
+await test('Child tab links to slow or closed opener tab instead of splitting into an orphan root card', async () => {
+  const rawMemory = createMemoryStorage();
+  const delayedBackend = {
+    async get(keys) { return rawMemory.get(keys); },
+    async set(items) {
+      await new Promise((r) => setTimeout(r, 80));
+      return rawMemory.set(items);
+    },
+    async remove(keys) { return rawMemory.remove(keys); }
+  };
+
+  const storage = new StorageManager({ storageBackend: delayedBackend });
+  const mockEnv = createMockBrowserEnv();
+  const tracker = new NavigationTracker(storage, mockEnv, {
+    sessionStorage: createMemoryStorage()
+  });
+  tracker.init();
+  await tracker.ensureSessionReady();
+
+  // Opener tab 10 starts committing search page (80ms+ delayed storage write)
+  const parentPromise = mockEnv.emitCommitted({
+    tabId: 10,
+    frameId: 0,
+    url: 'https://www.google.com/search?q=history+of+espresso',
+    timeStamp: 1000
+  });
+
+  // Child tab 11 is spawned immediately via target="_blank" and opener tab 10 closes right away
+  await mockEnv.emitCreatedNavigationTarget({
+    sourceTabId: 10,
+    tabId: 11,
+    url: 'https://espresso-history.example/bezzera'
+  });
+  const closeParentPromise = mockEnv.emitTabRemoved(10);
+  const childPromise = mockEnv.emitCommitted({
+    tabId: 11,
+    frameId: 0,
+    url: 'https://espresso-history.example/bezzera',
+    timeStamp: 1020
+  });
+
+  await Promise.all([parentPromise, closeParentPromise, childPromise]);
+
+  const state = await storage.getState();
+  const nodes = Object.values(state.nodes);
+  assert.strictEqual(nodes.length, 2, 'Expected parent and child nodes');
+  const searchNode = nodes.find((n) => n.url.includes('history+of+espresso'));
+  const childNode = nodes.find((n) => n.url.includes('bezzera'));
+  assert(searchNode && childNode, 'Both nodes must be recorded');
+  assert.strictEqual(
+    childNode.parentNodeId,
+    searchNode.id,
+    'Child opened before parent closed must branch under parent instead of becoming an orphan root'
+  );
+  assert.strictEqual(childNode.treeId, searchNode.treeId);
+});
+
+// 29. Modern Browser Origin-Only Referrer (strict-origin-when-cross-origin)
+await test('Cross-origin image/PDF download with origin-only referrer attributes to active page node', async () => {
+  const memoryStore = createMemoryStorage();
+  const storage = new StorageManager({ storageBackend: memoryStore });
+  const mockEnv = createMockBrowserEnv([
+    { id: 1, url: 'https://en.wikipedia.org/wiki/Espresso', title: 'Espresso', active: true }
+  ]);
+  const tracker = new NavigationTracker(storage, mockEnv, { sessionStorage: createMemoryStorage() });
+  tracker.init();
+  await tracker.ensureSessionReady();
+
+  await mockEnv.emitCommitted({
+    tabId: 1,
+    frameId: 0,
+    url: 'https://en.wikipedia.org/wiki/Espresso',
+    timeStamp: 1000
+  });
+  const state1 = await storage.getState();
+  const pageId = getTabHeadId(state1, 1);
+
+  // Simulate Chromium default Referrer-Policy: strict-origin-when-cross-origin stripping path to origin
+  await mockEnv.emitDownloadCreated({
+    id: 9101,
+    url: 'https://upload.wikimedia.org/wikipedia/commons/espresso.jpg',
+    referrer: 'https://en.wikipedia.org/',
+    filename: 'C:\\Users\\Test\\Downloads\\espresso.jpg',
+    mime: 'image/jpeg',
+    state: 'complete'
+  });
+
+  const state2 = await storage.getState();
+  const dlNode = Object.values(state2.nodes).find((n) => n.downloadId === 9101);
+  assert(dlNode, 'Download node must be created for origin-only referrer');
+  assert.strictEqual(dlNode.parentNodeId, pageId, 'Must attach to initiating page node');
+  assert.strictEqual(dlNode.treeId, state2.nodes[pageId].treeId);
+  assert.strictEqual(dlNode.originDomain, 'en.wikipedia.org');
+  assert.strictEqual(dlNode.filename, 'espresso.jpg');
+  assert.strictEqual(dlNode.url, undefined, 'Never persist image CDN URL');
+});
+
+// 30. In-Tab PDF Save & Data/Blob Image Download With Missing Full Referrer
+await test('In-tab PDF viewer save and data/blob image download attribute to open/active page node', async () => {
+  const memoryStore = createMemoryStorage();
+  const storage = new StorageManager({ storageBackend: memoryStore });
+  const mockEnv = createMockBrowserEnv([
+    { id: 2, url: 'https://arxiv.org/pdf/2401.12345.pdf', title: 'Paper PDF', active: true }
+  ]);
+  const tracker = new NavigationTracker(storage, mockEnv, { sessionStorage: createMemoryStorage() });
+  tracker.init();
+  await tracker.ensureSessionReady();
+
+  await mockEnv.emitCommitted({
+    tabId: 2,
+    frameId: 0,
+    url: 'https://arxiv.org/pdf/2401.12345.pdf',
+    timeStamp: 1000
+  });
+  const state1 = await storage.getState();
+  const pdfPageId = getTabHeadId(state1, 2);
+
+  // PDF viewer download has empty referrer, url matching the open tab
+  await mockEnv.emitDownloadCreated({
+    id: 9201,
+    url: 'https://arxiv.org/pdf/2401.12345.pdf',
+    finalUrl: 'https://arxiv.org/pdf/2401.12345.pdf',
+    referrer: '',
+    filename: 'quantum_paper.pdf',
+    state: 'complete'
+  });
+
+  // Canvas / data image save from active tab with no referrer
+  await mockEnv.emitDownloadCreated({
+    id: 9202,
+    url: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUg==',
+    referrer: '',
+    filename: 'figure.png',
+    state: 'complete'
+  });
+
+  const state2 = await storage.getState();
+  const pdfDl = Object.values(state2.nodes).find((n) => n.downloadId === 9201);
+  const imgDl = Object.values(state2.nodes).find((n) => n.downloadId === 9202);
+  assert.strictEqual(pdfDl?.parentNodeId, pdfPageId, 'PDF viewer save must attach to PDF page node');
+  assert.strictEqual(imgDl?.parentNodeId, pdfPageId, 'data: image save must attach to active page node');
+  assert.strictEqual(pdfDl?.originDomain, 'arxiv.org');
+  assert.strictEqual(imgDl?.originDomain, 'arxiv.org');
+});
+
+// 31. In-Progress Download Preserves Context Across onChanged Deltas & Tab Switches
+await test('In-progress download retains filename and initiating tab across complete delta', async () => {
+  const memoryStore = createMemoryStorage();
+  const storage = new StorageManager({ storageBackend: memoryStore });
+  const mockEnv = createMockBrowserEnv([
+    { id: 3, url: 'https://coffee.example/brew-guide', title: 'Brew Guide', active: true }
+  ]);
+  const tracker = new NavigationTracker(storage, mockEnv, { sessionStorage: createMemoryStorage() });
+  tracker.init();
+  await tracker.ensureSessionReady();
+
+  await mockEnv.emitCommitted({
+    tabId: 3,
+    frameId: 0,
+    url: 'https://coffee.example/brew-guide',
+    timeStamp: 1000
+  });
+  const state1 = await storage.getState();
+  const guideId = getTabHeadId(state1, 3);
+
+  await mockEnv.emitDownloadCreated({
+    id: 9301,
+    url: 'blob:https://coffee.example/550e8400-e29b',
+    referrer: '',
+    filename: '',
+    state: 'in_progress'
+  });
+
+  // User switches away before Save As finishes
+  const tab = await mockEnv.tabs.get(3);
+  if (tab) tab.active = false;
+
+  await mockEnv.emitDownloadChanged({
+    id: 9301,
+    filename: { current: 'C:\\Downloads\\roast-chart.png' }
+  });
+  await mockEnv.emitDownloadChanged({
+    id: 9301,
+    state: { current: 'complete' }
+  });
+
+  const state2 = await storage.getState();
+  const dlNode = Object.values(state2.nodes).find((n) => n.downloadId === 9301);
+  assert(dlNode, 'Download must be recorded on complete state');
+  assert.strictEqual(dlNode.filename, 'roast-chart.png', 'Must keep filename from earlier delta');
+  assert.strictEqual(dlNode.parentNodeId, guideId, 'Must retain initiating tab captured at onCreated');
+  assert.strictEqual(dlNode.originDomain, 'coffee.example');
+});
+
 console.log(`\nVerification Complete: ${passed} passed, ${failed} failed.\n`);
 if (failed > 0) {
   process.exit(1);

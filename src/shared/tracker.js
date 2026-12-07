@@ -80,6 +80,35 @@
     }
   }
 
+  function extractOrigin(rawUrl) {
+    if (!rawUrl || typeof rawUrl !== 'string') return null;
+    try {
+      const u = new URL(rawUrl);
+      if (u.protocol === 'http:' || u.protocol === 'https:') {
+        return u.origin;
+      }
+      if (u.protocol === 'blob:') {
+        const inner = new URL(rawUrl.slice('blob:'.length));
+        if (inner.protocol === 'http:' || inner.protocol === 'https:') {
+          return inner.origin;
+        }
+      }
+      return null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function isOriginOnlyUrl(rawUrl) {
+    try {
+      const u = new URL(rawUrl);
+      return (u.protocol === 'http:' || u.protocol === 'https:') &&
+        u.pathname === '/' && !u.search && !u.hash;
+    } catch (_) {
+      return false;
+    }
+  }
+
   /**
    * NavigationTracker coordinates event listeners with storage persistence.
    */
@@ -88,8 +117,11 @@
       this.storage = storageManager;
       this.api = customApi || (typeof browser !== 'undefined' ? browser : (typeof chrome !== 'undefined' ? chrome : null));
       this.sessionStorage = options.sessionStorage || (this.api?.storage?.session || (this.storage?.adapter?._getRawSessionStorage ? this.storage.adapter._getRawSessionStorage() : null));
-      this.studyManager = options.studyManager || null;
       this.pendingOpeners = new Map();
+      this.pendingOpenerSettlements = new Map();
+      this.recentClosedTabNodes = new Map();
+      this.pendingDownloadContext = new Map();
+      this.lastActiveTrackableTab = null;
       this.recentNavigations = new Map();
       this.debounceWindowMs = 600;
       this.tabQueues = new Map();
@@ -161,8 +193,8 @@
         return this.handleTabReplaced(addedTabId, removedTabId);
       };
 
-      const onCompletedListener = (details) => {
-        return this.handleNavigationCompleted(details);
+      const onTabActivatedListener = (activeInfo) => {
+        return this.handleTabActivated(activeInfo);
       };
 
       const onDownloadCreatedListener = (downloadItem) => {
@@ -175,9 +207,6 @@
 
       if (api.webNavigation && api.webNavigation.onCommitted) {
         api.webNavigation.onCommitted.addListener(onCommittedListener);
-      }
-      if (api.webNavigation && api.webNavigation.onCompleted) {
-        api.webNavigation.onCompleted.addListener(onCompletedListener);
       }
       if (api.webNavigation && api.webNavigation.onHistoryStateUpdated) {
         api.webNavigation.onHistoryStateUpdated.addListener(onHistoryStateUpdatedListener);
@@ -200,6 +229,9 @@
       if (api.tabs && api.tabs.onReplaced) {
         api.tabs.onReplaced.addListener(onTabReplacedListener);
       }
+      if (api.tabs && api.tabs.onActivated) {
+        api.tabs.onActivated.addListener(onTabActivatedListener);
+      }
       if (api.downloads && api.downloads.onCreated) {
         api.downloads.onCreated.addListener(onDownloadCreatedListener);
       }
@@ -209,7 +241,6 @@
 
       this._boundListeners = {
         onCommittedListener,
-        onCompletedListener,
         onHistoryStateUpdatedListener,
         onReferenceFragmentUpdatedListener,
         onCreatedNavigationTargetListener,
@@ -217,6 +248,7 @@
         onTabUpdatedListener,
         onTabRemovedListener,
         onTabReplacedListener,
+        onTabActivatedListener,
         onDownloadCreatedListener,
         onDownloadChangedListener
       };
@@ -227,7 +259,6 @@
       const api = this.api;
       const b = this._boundListeners;
       if (api.webNavigation?.onCommitted?.removeListener) api.webNavigation.onCommitted.removeListener(b.onCommittedListener);
-      if (api.webNavigation?.onCompleted?.removeListener) api.webNavigation.onCompleted.removeListener(b.onCompletedListener);
       if (api.webNavigation?.onHistoryStateUpdated?.removeListener) api.webNavigation.onHistoryStateUpdated.removeListener(b.onHistoryStateUpdatedListener);
       if (api.webNavigation?.onReferenceFragmentUpdated?.removeListener) api.webNavigation.onReferenceFragmentUpdated.removeListener(b.onReferenceFragmentUpdatedListener);
       if (api.webNavigation?.onCreatedNavigationTarget?.removeListener) api.webNavigation.onCreatedNavigationTarget.removeListener(b.onCreatedNavigationTargetListener);
@@ -235,6 +266,7 @@
       if (api.tabs?.onUpdated?.removeListener) api.tabs.onUpdated.removeListener(b.onTabUpdatedListener);
       if (api.tabs?.onRemoved?.removeListener) api.tabs.onRemoved.removeListener(b.onTabRemovedListener);
       if (api.tabs?.onReplaced?.removeListener) api.tabs.onReplaced.removeListener(b.onTabReplacedListener);
+      if (api.tabs?.onActivated?.removeListener) api.tabs.onActivated.removeListener(b.onTabActivatedListener);
       if (api.downloads?.onCreated?.removeListener) api.downloads.onCreated.removeListener(b.onDownloadCreatedListener);
       if (api.downloads?.onChanged?.removeListener) api.downloads.onChanged.removeListener(b.onDownloadChangedListener);
     }
@@ -399,21 +431,6 @@
     }
 
     /**
-     * Handles top-level page load completion events for study target detection.
-     */
-    async handleNavigationCompleted(details) {
-      if (!details || details.frameId !== 0) return null;
-      if (this.studyManager && typeof this.studyManager.handleNavigationCompleted === 'function') {
-        try {
-          await this.studyManager.handleNavigationCompleted(details);
-        } catch (err) {
-          console.error('[SpatialTracker:StudyNavCompletedError]', err);
-        }
-      }
-      return null;
-    }
-
-    /**
      * Handles SPA client-side route updates.
      */
     async handleHistoryStateUpdated(details) {
@@ -464,14 +481,6 @@
       const timestamp = Number.isFinite(details.timeStamp) ? Math.round(details.timeStamp) : Date.now();
 
       if (this._isDuplicateSignal(tabId, url, source)) return null;
-
-      if (this.studyManager) {
-        try {
-          await this.studyManager.handleNavigation(details);
-        } catch (err) {
-          console.error('[SpatialTracker:StudyNavError]', err);
-        }
-      }
 
       const isForwardBack = Array.isArray(details.transitionQualifiers) &&
         details.transitionQualifiers.includes('forward_back');
@@ -577,7 +586,9 @@
       let parentNodeId = null;
       let isCheckpoint = false;
       let openerTabId = this.pendingOpeners.get(tabId);
+      const pendingOpenerSettlement = this.pendingOpenerSettlements.get(tabId);
       this.pendingOpeners.delete(tabId);
+      this.pendingOpenerSettlements.delete(tabId);
 
       if (!currentNode && typeof openerTabId !== 'number' && this.api?.tabs?.get) {
         try {
@@ -587,6 +598,16 @@
       }
 
       if (typeof openerTabId === 'number' && openerTabId !== tabId) {
+        const openerWaitPromise = pendingOpenerSettlement || this.tabQueues.get(String(openerTabId));
+        if (openerWaitPromise) {
+          try {
+            await Promise.race([
+              openerWaitPromise,
+              new Promise((r) => setTimeout(r, 4000))
+            ]);
+          } catch (_) {}
+        }
+
         let openerNode = await this.storage.getCurrentNodeForTab(openerTabId);
         if (!openerNode) {
           // Bounded retry to allow parent tab write queue to settle during rapid tab creation
@@ -594,6 +615,17 @@
             await new Promise((r) => setTimeout(r, 60));
             openerNode = await this.storage.getCurrentNodeForTab(openerTabId);
             if (openerNode) break;
+          }
+        }
+        if (!openerNode && this.recentClosedTabNodes && this.recentClosedTabNodes.has(openerTabId)) {
+          const recentNodeId = this.recentClosedTabNodes.get(openerTabId);
+          if (recentNodeId && typeof this.storage.getState === 'function') {
+            const currentState = await this.storage.getState();
+            if (currentState && currentState.nodes && currentState.nodes[recentNodeId]) {
+              openerNode = currentState.nodes[recentNodeId];
+            }
+          } else if (recentNodeId) {
+            openerNode = { id: recentNodeId };
           }
         }
         if (openerNode && openerNode.id) parentNodeId = openerNode.id;
@@ -627,8 +659,15 @@
     handleTabCreated(tab) {
       if (!tab) return;
       this.observedTabIds.add(tab.id);
-      if (typeof tab.openerTabId === 'number') {
+      if (this.recentClosedTabNodes) {
+        this.recentClosedTabNodes.delete(tab.id);
+      }
+      if (typeof tab.openerTabId === 'number' && tab.openerTabId !== tab.id) {
         this.pendingOpeners.set(tab.id, tab.openerTabId);
+        const openerQueue = this.tabQueues.get(String(tab.openerTabId));
+        if (openerQueue && this.pendingOpenerSettlements) {
+          this.pendingOpenerSettlements.set(tab.id, openerQueue);
+        }
       }
     }
 
@@ -637,29 +676,23 @@
       this.observedTabIds.add(details.tabId);
       if (typeof details.sourceTabId === 'number' && details.sourceTabId !== details.tabId) {
         this.pendingOpeners.set(details.tabId, details.sourceTabId);
+        const openerQueue = this.tabQueues.get(String(details.sourceTabId));
+        if (openerQueue && this.pendingOpenerSettlements) {
+          this.pendingOpenerSettlements.set(details.tabId, openerQueue);
+        }
       }
     }
 
     async handleTabUpdated(tabId, changeInfo, tab) {
       if (!changeInfo) return null;
       this.observedTabIds.add(tabId);
+      if (tab && tab.active && isTrackableUrl(tab.url)) {
+        this.lastActiveTrackableTab = { tabId, url: tab.url, updatedAt: Date.now() };
+      }
 
       return this._withSessionGate(() => {
         return this._enqueueTab(tabId, async () => {
           let urlResult = null;
-          if (this.studyManager && changeInfo.status === 'complete') {
-            try {
-              const currentUrl = (tab && tab.url) || changeInfo.url;
-              if (currentUrl) {
-                await this.studyManager.handleNavigation({
-                  tabId,
-                  url: currentUrl,
-                  status: changeInfo.status,
-                  transitionType: 'link'
-                });
-              }
-            } catch (_) {}
-          }
           if (typeof changeInfo.url === 'string' && tab && tab.status !== 'loading' && isTrackableUrl(changeInfo.url)) {
             urlResult = await this._processUrlChange({
               tabId,
@@ -687,73 +720,279 @@
 
     async handleTabRemoved(tabId) {
       this.pendingOpeners.delete(tabId);
+      if (this.pendingOpenerSettlements) {
+        this.pendingOpenerSettlements.delete(tabId);
+      }
       this.observedTabIds.delete(tabId);
-      return this._enqueueTab(tabId, () => this.storage.removeTabState(tabId));
+      return this._enqueueTab(tabId, async () => {
+        try {
+          const closingNode = await this.storage.getCurrentNodeForTab(tabId);
+          if (closingNode && closingNode.id) {
+            this.recentClosedTabNodes ||= new Map();
+            this.recentClosedTabNodes.set(tabId, closingNode.id);
+            if (this.recentClosedTabNodes.size > 200) {
+              const oldestKey = this.recentClosedTabNodes.keys().next().value;
+              this.recentClosedTabNodes.delete(oldestKey);
+            }
+          }
+        } catch (_) {}
+        return this.storage.removeTabState(tabId);
+      });
     }
 
     async handleTabReplaced(addedTabId, removedTabId) {
       this.observedTabIds.delete(removedTabId);
       this.observedTabIds.add(addedTabId);
+      if (this.recentClosedTabNodes) {
+        this.recentClosedTabNodes.delete(addedTabId);
+        this.recentClosedTabNodes.delete(removedTabId);
+      }
       if (this.pendingOpeners.has(removedTabId)) {
         this.pendingOpeners.set(addedTabId, this.pendingOpeners.get(removedTabId));
         this.pendingOpeners.delete(removedTabId);
       }
+      if (this.pendingOpenerSettlements && this.pendingOpenerSettlements.has(removedTabId)) {
+        this.pendingOpenerSettlements.set(addedTabId, this.pendingOpenerSettlements.get(removedTabId));
+        this.pendingOpenerSettlements.delete(removedTabId);
+      }
       return await this.storage.replaceTabState(removedTabId, addedTabId);
+    }
+
+    async handleTabActivated(activeInfo) {
+      if (!activeInfo || typeof activeInfo.tabId !== 'number' || !this.api?.tabs?.get) return null;
+      try {
+        const tab = await this.api.tabs.get(activeInfo.tabId);
+        if (tab && isTrackableUrl(tab.url)) {
+          this.lastActiveTrackableTab = { tabId: tab.id, url: tab.url, updatedAt: Date.now() };
+        }
+      } catch (_) {}
+      return null;
+    }
+
+    async _resolveActiveTrackableTab() {
+      if (this.api?.tabs?.query) {
+        try {
+          let tabs = await this.api.tabs.query({ active: true, lastFocusedWindow: true });
+          let activeTab = Array.isArray(tabs) ? tabs.find((t) => t && t.active === true && isTrackableUrl(t.url)) : null;
+          if (!activeTab) {
+            tabs = await this.api.tabs.query({ active: true });
+            activeTab = Array.isArray(tabs) ? tabs.find((t) => t && t.active === true && isTrackableUrl(t.url)) : null;
+          }
+          if (activeTab) {
+            this.lastActiveTrackableTab = { tabId: activeTab.id, url: activeTab.url, updatedAt: Date.now() };
+            return activeTab;
+          }
+        } catch (_) {}
+      }
+      if (this.lastActiveTrackableTab && (Date.now() - this.lastActiveTrackableTab.updatedAt) < 15000) {
+        return { id: this.lastActiveTrackableTab.tabId, url: this.lastActiveTrackableTab.url };
+      }
+      return null;
+    }
+
+    _rememberDownloadContext(downloadId, fields = {}, activeTab = null) {
+      if (typeof downloadId === 'undefined') return null;
+      const existing = this.pendingDownloadContext.get(downloadId) || { id: downloadId, capturedAt: Date.now() };
+      for (const key of ['url', 'finalUrl', 'referrer', 'filename', 'mime', 'endTime']) {
+        if (fields[key]) existing[key] = fields[key];
+      }
+      if (activeTab && typeof activeTab.id === 'number' && !existing.capturedTabId) {
+        existing.capturedTabId = activeTab.id;
+        existing.capturedTabUrl = activeTab.url || '';
+      }
+      this.pendingDownloadContext.set(downloadId, existing);
+      if (this.pendingDownloadContext.size > 100) {
+        const oldest = this.pendingDownloadContext.keys().next().value;
+        this.pendingDownloadContext.delete(oldest);
+      }
+      return existing;
     }
 
     async handleDownloadCreated(downloadItem) {
       if (!downloadItem || !downloadItem.id) return null;
+      const activeTab = await this._resolveActiveTrackableTab();
+      this._rememberDownloadContext(downloadItem.id, {
+        url: downloadItem.url,
+        finalUrl: downloadItem.finalUrl,
+        referrer: downloadItem.referrer,
+        filename: downloadItem.filename,
+        mime: downloadItem.mime,
+        endTime: downloadItem.endTime
+      }, activeTab);
+
       if (downloadItem.state === 'complete') {
         return this._processCompletedDownload(downloadItem);
       }
+      return null;
     }
 
     async handleDownloadChanged(downloadDelta) {
       if (!downloadDelta || !downloadDelta.id) return null;
+      const deltaFields = {
+        filename: downloadDelta.filename?.current,
+        url: downloadDelta.url?.current,
+        finalUrl: downloadDelta.finalUrl?.current,
+        referrer: downloadDelta.referrer?.current,
+        mime: downloadDelta.mime?.current,
+        endTime: downloadDelta.endTime?.current
+      };
+      this._rememberDownloadContext(downloadDelta.id, deltaFields, null);
+
       if (downloadDelta.state && downloadDelta.state.current === 'complete') {
+        let resolvedItem = null;
         if (this.api?.downloads?.search) {
           try {
             const items = await this.api.downloads.search({ id: downloadDelta.id });
             if (items && items.length > 0) {
-              return this._processCompletedDownload(items[0]);
+              resolvedItem = items[0];
             }
           } catch (_) {}
         }
-        return this._processCompletedDownload({
+        const cached = this.pendingDownloadContext.get(downloadDelta.id) || {};
+        const merged = Object.assign({
           id: downloadDelta.id,
-          filename: downloadDelta.filename ? downloadDelta.filename.current : 'download',
-          url: downloadDelta.url ? downloadDelta.url.current : '',
-          endTime: downloadDelta.endTime ? downloadDelta.endTime.current : Date.now()
-        });
+          filename: cached.filename || 'download',
+          url: cached.url || '',
+          finalUrl: cached.finalUrl || '',
+          referrer: cached.referrer || '',
+          mime: cached.mime || '',
+          endTime: cached.endTime || Date.now()
+        }, resolvedItem || {});
+        if (!merged.filename && cached.filename) merged.filename = cached.filename;
+        if (!merged.referrer && cached.referrer) merged.referrer = cached.referrer;
+        if (!merged.url && cached.url) merged.url = cached.url;
+        if (!merged.finalUrl && cached.finalUrl) merged.finalUrl = cached.finalUrl;
+        return this._processCompletedDownload(merged);
       }
+      return null;
+    }
+
+    _resolveDownloadProvenance(state, item, cachedCtx, activeTab) {
+      const nodes = state && state.nodes ? state.nodes : {};
+      const pageNodes = Object.values(nodes).filter((n) => n && n.nodeType === 'page');
+      const openHeadNodeIds = new Set();
+      const openTabsByOrigin = new Map();
+
+      const resolveTabPageNode = (tabId) => {
+        if (typeof tabId !== 'number') return null;
+        const entry = state.tabState ? state.tabState[String(tabId)] : null;
+        const nodeId = typeof entry === 'string'
+          ? entry
+          : (entry && entry.currentNodeId) || this.recentClosedTabNodes?.get(tabId) || null;
+        const node = nodeId ? nodes[nodeId] : null;
+        return (node && node.nodeType === 'page') ? node : null;
+      };
+
+      for (const entry of Object.values(state.tabState || {})) {
+        const nodeId = typeof entry === 'string' ? entry : entry?.currentNodeId;
+        const node = nodeId ? nodes[nodeId] : null;
+        if (!node || node.nodeType !== 'page') continue;
+        openHeadNodeIds.add(node.id);
+        const origin = extractOrigin(node.url);
+        if (origin) {
+          if (!openTabsByOrigin.has(origin)) openTabsByOrigin.set(origin, []);
+          openTabsByOrigin.get(origin).push(node);
+        }
+      }
+
+      const preferredTabNode = resolveTabPageNode(cachedCtx?.capturedTabId)
+        || resolveTabPageNode(activeTab?.id)
+        || resolveTabPageNode(this.lastActiveTrackableTab?.tabId);
+
+      const matchOriginNode = (targetOrigin) => {
+        if (!targetOrigin) return null;
+        if (preferredTabNode && extractOrigin(preferredTabNode.url) === targetOrigin) {
+          return preferredTabNode;
+        }
+        const openForOrigin = openTabsByOrigin.get(targetOrigin) || [];
+        const uniqueOpen = Array.from(new Map(openForOrigin.map((n) => [n.id, n])).values());
+        if (uniqueOpen.length === 1) return uniqueOpen[0];
+        if (uniqueOpen.length === 0) {
+          const histForOrigin = pageNodes.filter((n) => extractOrigin(n.url) === targetOrigin);
+          if (histForOrigin.length === 1) return histForOrigin[0];
+        }
+        return null;
+      };
+
+      // 1. Explicit trackable referrer (full URL, ambiguous disambiguation, or origin-only policy)
+      const referrer = item.referrer;
+      if (referrer && isTrackableUrl(referrer)) {
+        const exactMatches = pageNodes.filter((n) => normalizeUrl(n.url) === normalizeUrl(referrer));
+        if (exactMatches.length === 1) {
+          return { parentNodeId: exactMatches[0].id, originDomain: extractDomain(exactMatches[0].url) };
+        }
+        if (exactMatches.length > 1) {
+          const openMatches = exactMatches.filter((m) => openHeadNodeIds.has(m.id));
+          if (openMatches.length === 1) {
+            return { parentNodeId: openMatches[0].id, originDomain: extractDomain(openMatches[0].url) };
+          }
+          return { parentNodeId: null, originDomain: 'Source unavailable' };
+        }
+        if (isOriginOnlyUrl(referrer)) {
+          const originNode = matchOriginNode(extractOrigin(referrer));
+          if (originNode) {
+            return { parentNodeId: originNode.id, originDomain: extractDomain(originNode.url) };
+          }
+        }
+      }
+
+      // 2. PDF viewer / direct media URL matching an active or uniquely open tab URL
+      const rawUrl = String(item.finalUrl || item.url || '');
+      if (isTrackableUrl(rawUrl)) {
+        const normDlUrl = normalizeUrl(rawUrl);
+        if (preferredTabNode && normalizeUrl(preferredTabNode.url) === normDlUrl) {
+          return { parentNodeId: preferredTabNode.id, originDomain: extractDomain(preferredTabNode.url) };
+        }
+        const openUrlMatches = pageNodes.filter(
+          (n) => openHeadNodeIds.has(n.id) && normalizeUrl(n.url) === normDlUrl
+        );
+        if (openUrlMatches.length === 1) {
+          return { parentNodeId: openUrlMatches[0].id, originDomain: extractDomain(openUrlMatches[0].url) };
+        }
+      }
+
+      // 3. blob: or data: client-generated downloads (images/charts/PDFs generated in the page)
+      if (rawUrl.startsWith('blob:')) {
+        const blobNode = matchOriginNode(extractOrigin(rawUrl));
+        if (blobNode) {
+          return { parentNodeId: blobNode.id, originDomain: extractDomain(blobNode.url) };
+        }
+      }
+      if (rawUrl.startsWith('data:') && preferredTabNode) {
+        return { parentNodeId: preferredTabNode.id, originDomain: extractDomain(preferredTabNode.url) };
+      }
+
+      return { parentNodeId: null, originDomain: 'Source unavailable' };
     }
 
     async _processCompletedDownload(item) {
       if (!item || typeof item.id === 'undefined') return null;
 
       return this._withSessionGate(async () => {
-        const state = await this.storage.getState();
         const downloadId = item.id;
         const mapKey = String(downloadId);
+        const cachedCtx = this.pendingDownloadContext.get(downloadId);
+        this.pendingDownloadContext.delete(downloadId);
+
+        const activeTab = await this._resolveActiveTrackableTab();
+        const waitTabId = cachedCtx?.capturedTabId ?? activeTab?.id ?? this.lastActiveTrackableTab?.tabId;
+        if (typeof waitTabId === 'number') {
+          const pendingNav = this.tabQueues.get(String(waitTabId));
+          if (pendingNav) {
+            try {
+              await Promise.race([pendingNav, new Promise((r) => setTimeout(r, 2000))]);
+            } catch (_) {}
+          }
+        }
+
+        const state = await this.storage.getState();
 
         if (state.metadata.downloadNodeMap && state.metadata.downloadNodeMap[mapKey]) {
           return state.nodes[state.metadata.downloadNodeMap[mapKey]] || null;
         }
 
-        let parentNodeId = null;
-        let originDomain = 'Source unavailable';
-        const referrer = item.referrer;
-        if (referrer && isTrackableUrl(referrer)) {
-          const matches = Object.values(state.nodes).filter(
-            (n) => n.nodeType === 'page' && normalizeUrl(n.url) === normalizeUrl(referrer)
-          );
-          if (matches.length === 1) {
-            parentNodeId = matches[0].id;
-            originDomain = extractDomain(matches[0].url);
-          }
-        }
-
-        const filename = getBasename(item.filename);
+        const { parentNodeId, originDomain } = this._resolveDownloadProvenance(state, item, cachedCtx, activeTab);
+        const filename = getBasename(item.filename || cachedCtx?.filename);
         const timestamp = item.endTime ? (new Date(item.endTime).getTime() || Date.now()) : Date.now();
 
         return this.storage.recordVisit({

@@ -24,10 +24,6 @@
 
   // Application state
   let storageManager = null;
-  let studyManager = null;
-  let studyTimerInterval = null;
-  let tlxPromptTrialId = null;
-  const tlxTouchedSliderIds = new Set();
   let currentState = null;
   let viewMode = 'overview'; // 'overview' | 'detail'
   let selectedTreeId = null;
@@ -82,17 +78,6 @@
   let elDetailsActions, elReopenBtn;
   let elParentLineageContainer, elParentLineageLabel, elDetailsParent, elChildrenLineageContainer, elDetailsChildren;
 
-  // Study Controller DOM references
-  let elStudyControllerBtn, elStudyModal, elStudyModalCloseBtn;
-  let elStudyRecordingBanner, elStudyBannerInfo, elStudyBannerTimer, elStudyBannerStopBtn;
-  let elStudyParticipantId, elStudySequence, elStudyPeriod, elStudyCondition, elStudyTopicPack;
-  let elStudyAssignmentSummary;
-  let elStudyTargetRevisited, elStudyProtocolDeviation, elStudyStartBtn, elStudyStopBtn, elStudyFinishSessionBtn, elStudyNewSessionBtn, elStudyTrialStatus;
-  let elStudyTlxFieldset, elTlxMental, elTlxPhysical, elTlxTemporal, elTlxPerformance, elTlxEffort, elTlxFrustration;
-  let elTlxMentalVal, elTlxPhysicalVal, elTlxTemporalVal, elTlxPerformanceVal, elTlxEffortVal, elTlxFrustrationVal;
-  let elTlxRawScore, elStudySubmitTlxBtn;
-  let elStudyRecordsCount, elStudyExportCsvBtn, elStudyExportJsonBtn, elStudyDictToggleBtn, elStudyExportDictBtn, elStudyClearDataBtn, elStudyDictPanel, elStudyDictContent;
-
   async function init() {
     cacheDomElements();
     setupEventListeners();
@@ -107,28 +92,10 @@
       }
     }
 
-    if (typeof globalThis.SpatialStudyManager !== 'undefined') {
-      studyManager = new globalThis.SpatialStudyManager.StudyManager({
-        storageAdapter: storageManager ? storageManager.adapter : null
-      });
-      try {
-        await studyManager.init();
-        syncStudySequenceAssignment();
-        updateStudyUiFromState();
-      } catch (studyErr) {
-        console.warn('[SpatialApp] Study manager initialization notice:', studyErr);
-      }
-    }
-
     if (api && api.storage && api.storage.onChanged) {
       api.storage.onChanged.addListener((changes, areaName) => {
-        if (areaName === 'local') {
-          if (changes.spatial_browser_history_data) {
-            loadAndRender();
-          }
-          if (changes.spatial_browser_study_data && studyManager) {
-            studyManager.init().then(() => updateStudyUiFromState());
-          }
+        if (areaName === 'local' && changes.spatial_browser_history_data) {
+          loadAndRender();
         }
       });
     }
@@ -199,55 +166,6 @@
     elDetailsParent = document.getElementById('details-parent');
     elChildrenLineageContainer = document.getElementById('children-lineage-container');
     elDetailsChildren = document.getElementById('details-children');
-
-    // Study elements
-    elStudyControllerBtn = document.getElementById('study-controller-btn');
-    elStudyModal = document.getElementById('study-modal');
-    elStudyModalCloseBtn = document.getElementById('study-modal-close-btn');
-
-    elStudyRecordingBanner = document.getElementById('study-recording-banner');
-    elStudyBannerInfo = document.getElementById('study-banner-info');
-    elStudyBannerTimer = document.getElementById('study-banner-timer');
-    elStudyBannerStopBtn = document.getElementById('study-banner-stop-btn');
-
-    elStudyParticipantId = document.getElementById('study-participant-id');
-    elStudySequence = document.getElementById('study-sequence');
-    elStudyPeriod = document.getElementById('study-period');
-    elStudyCondition = document.getElementById('study-condition');
-    elStudyTopicPack = document.getElementById('study-topic-pack');
-    elStudyAssignmentSummary = document.getElementById('study-assignment-summary');
-    elStudyTargetRevisited = document.getElementById('study-target-revisited');
-    elStudyProtocolDeviation = document.getElementById('study-protocol-deviation');
-    elStudyStartBtn = document.getElementById('study-start-btn');
-    elStudyStopBtn = document.getElementById('study-stop-btn');
-    elStudyFinishSessionBtn = document.getElementById('study-finish-session-btn');
-    elStudyNewSessionBtn = document.getElementById('study-new-session-btn');
-    elStudyTrialStatus = document.getElementById('study-trial-status');
-
-    elStudyTlxFieldset = document.getElementById('study-tlx-fieldset');
-    elTlxMental = document.getElementById('tlx-mental');
-    elTlxPhysical = document.getElementById('tlx-physical');
-    elTlxTemporal = document.getElementById('tlx-temporal');
-    elTlxPerformance = document.getElementById('tlx-performance');
-    elTlxEffort = document.getElementById('tlx-effort');
-    elTlxFrustration = document.getElementById('tlx-frustration');
-    elTlxMentalVal = document.getElementById('tlx-mental-val');
-    elTlxPhysicalVal = document.getElementById('tlx-physical-val');
-    elTlxTemporalVal = document.getElementById('tlx-temporal-val');
-    elTlxPerformanceVal = document.getElementById('tlx-performance-val');
-    elTlxEffortVal = document.getElementById('tlx-effort-val');
-    elTlxFrustrationVal = document.getElementById('tlx-frustration-val');
-    elTlxRawScore = document.getElementById('tlx-raw-score');
-    elStudySubmitTlxBtn = document.getElementById('study-submit-tlx-btn');
-
-    elStudyRecordsCount = document.getElementById('study-records-count');
-    elStudyExportCsvBtn = document.getElementById('study-export-csv-btn');
-    elStudyExportJsonBtn = document.getElementById('study-export-json-btn');
-    elStudyDictToggleBtn = document.getElementById('study-dict-toggle-btn');
-    elStudyExportDictBtn = document.getElementById('study-export-dict-btn');
-    elStudyClearDataBtn = document.getElementById('study-clear-data-btn');
-    elStudyDictPanel = document.getElementById('study-dict-panel');
-    elStudyDictContent = document.getElementById('study-dict-content');
   }
 
   function getActiveFilterStore() {
@@ -260,7 +178,6 @@
       const store = getActiveFilterStore();
       store.query = elSearchInput.value;
       elSearchClearBtn.hidden = !store.query.trim();
-      if (studyManager) studyManager.recordStudyEvent('extension_search');
       clearTimeout(searchDebounceTimer);
       searchDebounceTimer = setTimeout(() => {
         applyFiltersAndRender();
@@ -375,90 +292,13 @@
 
     window.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
-        if (!elStudyModal.hidden) {
-          closeStudyModal();
-        } else if (!elClearModal.hidden) {
+        if (!elClearModal.hidden) {
           elClearModal.hidden = true;
           elClearMapBtn.focus();
         } else if (!elDetailsPanel.hidden) {
           closeDetailsPanel(true);
         }
       }
-    });
-
-    // Study Controller listeners
-    elStudyControllerBtn.addEventListener('click', () => {
-      openStudyModal();
-    });
-
-    elStudyModalCloseBtn.addEventListener('click', () => {
-      closeStudyModal();
-    });
-
-    elStudyStartBtn.addEventListener('click', () => {
-      handleStudyStart();
-    });
-
-    elStudyStopBtn.addEventListener('click', () => {
-      handleStudyStop();
-    });
-
-    elStudyBannerStopBtn.addEventListener('click', () => {
-      handleStudyStop();
-    });
-
-    elStudySequence.addEventListener('change', () => {
-      syncStudySequenceAssignment();
-      updateStudyUiFromState();
-    });
-
-    elStudyPeriod.addEventListener('change', () => {
-      syncStudySequenceAssignment();
-      updateStudyUiFromState();
-    });
-
-    elStudyParticipantId.addEventListener('input', () => {
-      validateParticipantInput();
-      updateStudyUiFromState();
-    });
-
-    elStudyFinishSessionBtn.addEventListener('click', () => {
-      handleStudyFinishSession();
-    });
-
-    elStudyNewSessionBtn.addEventListener('click', () => {
-      handleStudyNewSession();
-    });
-
-    elStudyDictToggleBtn.addEventListener('click', () => {
-      toggleStudyDictionary();
-    });
-
-    elStudyExportDictBtn.addEventListener('click', () => {
-      handleStudyExportDictionary();
-    });
-
-    for (const slider of getTlxSliders()) {
-      slider.addEventListener('input', () => markTlxSliderRated(slider));
-      // A click on the current midpoint does not emit `input`, but it is still
-      // an explicit participant response and must count as a selected rating.
-      slider.addEventListener('pointerdown', () => markTlxSliderRated(slider));
-    }
-
-    elStudySubmitTlxBtn.addEventListener('click', () => {
-      handleStudySubmitTlx();
-    });
-
-    elStudyExportCsvBtn.addEventListener('click', () => {
-      handleStudyExportCsv();
-    });
-
-    elStudyExportJsonBtn.addEventListener('click', () => {
-      handleStudyExportJson();
-    });
-
-    elStudyClearDataBtn.addEventListener('click', () => {
-      handleStudyClearData();
     });
 
     elDetailsCloseBtn.addEventListener('click', () => {
@@ -473,15 +313,12 @@
     });
 
     elZoomIn.addEventListener('click', () => {
-      if (studyManager) studyManager.recordStudyEvent('extension_zoom');
       zoomBy(1.2);
     });
     elZoomOut.addEventListener('click', () => {
-      if (studyManager) studyManager.recordStudyEvent('extension_zoom');
       zoomBy(0.83);
     });
     elZoomReset.addEventListener('click', () => {
-      if (studyManager) studyManager.recordStudyEvent('extension_zoom');
       fitGraphToView();
     });
 
@@ -500,373 +337,6 @@
         }
       }, 100);
     });
-  }
-
-  function openStudyModal() {
-    updateStudyUiFromState();
-    elStudyModal.hidden = false;
-    if (elStudyTlxFieldset && !elStudyTlxFieldset.hidden) {
-      requestAnimationFrame(() => {
-        elStudyTlxFieldset.scrollIntoView({ block: 'start' });
-        elTlxMental.focus({ preventScroll: true });
-      });
-    } else {
-      elStudyModalCloseBtn.focus();
-    }
-  }
-
-  function closeStudyModal() {
-    elStudyModal.hidden = true;
-    elStudyControllerBtn.focus();
-  }
-
-  function syncStudySequenceAssignment() {
-    if (!globalThis.SpatialStudyManager) return null;
-    const seq = elStudySequence ? elStudySequence.value : '';
-    const period = Number(elStudyPeriod ? elStudyPeriod.value : 1) || 1;
-    const assigned = globalThis.SpatialStudyManager.getSequenceAssignment(seq, period);
-    if (assigned) {
-      if (elStudyCondition) elStudyCondition.value = assigned.condition;
-      if (elStudyTopicPack) elStudyTopicPack.value = assigned.topicPack;
-      if (elStudyAssignmentSummary) {
-        const toolName = assigned.condition === 'A' ? 'Chrome History' : 'Spatial History Map';
-        const packName = assigned.topicPack === 'pack_x' ? 'Solar Energy (Pack X)' : 'Olympic History (Pack Y)';
-        elStudyAssignmentSummary.textContent = `This round: ${toolName} \u00b7 ${packName}`;
-      }
-    } else if (elStudyAssignmentSummary) {
-      elStudyAssignmentSummary.textContent = 'Choose the assigned order to see this round’s tool and topic.';
-    }
-    return assigned;
-  }
-
-  function validateParticipantInput() {
-    if (!elStudyParticipantId) return true;
-    const val = (elStudyParticipantId.value || '').trim();
-    const valid = globalThis.SpatialStudyManager && globalThis.SpatialStudyManager.isValidParticipantId
-      ? globalThis.SpatialStudyManager.isValidParticipantId(val)
-      : /^P\d{2,3}$/.test(val);
-    if (!valid) {
-      elStudyParticipantId.style.borderColor = '#EF4444';
-    } else {
-      elStudyParticipantId.style.borderColor = '';
-    }
-    return valid;
-  }
-
-  function updateStudyUiFromState() {
-    if (!studyManager) return;
-    const assignment = syncStudySequenceAssignment();
-    const active = studyManager.getActiveTrial();
-    const isRecording = Boolean(active && active.status === 'active');
-    const sessionStatus = studyManager.getSessionStatus();
-    const isFinished = sessionStatus === 'finished';
-    const state = studyManager._state;
-    const lastId = state ? state.lastCompletedTrialId : null;
-    const lastTrial = lastId && state && Array.isArray(state.trials)
-      ? state.trials.find((trial) => trial.trialId === lastId)
-      : null;
-    const needsTlx = Boolean(lastTrial && !lastTrial.tlx && !isRecording);
-    const pendingTlxTrialId = needsTlx ? lastTrial.trialId : null;
-    if (pendingTlxTrialId !== tlxPromptTrialId) {
-      tlxPromptTrialId = pendingTlxTrialId;
-      tlxTouchedSliderIds.clear();
-      for (const slider of getTlxSliders()) {
-        slider.value = '50';
-        slider.classList.remove('tlx-rated');
-      }
-      updateTlxValues();
-    }
-    const lockSetup = isRecording || isFinished || needsTlx;
-    const hasValidParticipantId = validateParticipantInput();
-
-    // Indicator banner
-    elStudyRecordingBanner.hidden = !isRecording;
-    if (isRecording) {
-      elStudyBannerInfo.textContent = `Round ${active.period}`;
-      const remSec = Math.max(0, Math.ceil((active.deadlineTimestamp - Date.now()) / 1000));
-      elStudyBannerTimer.textContent = remSec + 's';
-      startStudyTimerLoop();
-    } else {
-      stopStudyTimerLoop();
-    }
-
-    // Modal buttons & status
-    elStudyStartBtn.disabled = isRecording || isFinished || needsTlx || !assignment || !hasValidParticipantId;
-    elStudyStartBtn.hidden = isRecording || isFinished || needsTlx;
-    elStudyStopBtn.disabled = !isRecording;
-    elStudyStopBtn.hidden = !isRecording;
-    elStudyParticipantId.disabled = lockSetup;
-    elStudySequence.disabled = lockSetup;
-    elStudyPeriod.disabled = lockSetup;
-    elStudyTargetRevisited.disabled = lockSetup;
-    elStudyProtocolDeviation.disabled = lockSetup;
-    elStudyTlxFieldset.hidden = !needsTlx;
-    if (elStudyBannerStopBtn) elStudyBannerStopBtn.disabled = !isRecording;
-    if (elStudyFinishSessionBtn) elStudyFinishSessionBtn.hidden = isFinished;
-    if (elStudyFinishSessionBtn) elStudyFinishSessionBtn.disabled = isRecording || needsTlx;
-    if (elStudyNewSessionBtn) elStudyNewSessionBtn.hidden = !isFinished;
-
-    if (isFinished) {
-      elStudyTrialStatus.textContent = 'Session finished. Download and verify the study files below.';
-      elStudyTrialStatus.style.color = '#F59E0B';
-    } else if (isRecording) {
-      elStudyTrialStatus.textContent = 'Timer running. It stops when the target page finishes loading, or at 2 minutes.';
-      elStudyTrialStatus.style.color = '#EF4444';
-    } else if (needsTlx) {
-      elStudyTrialStatus.textContent = 'Retrieval ended. Save the six workload ratings before starting the next round.';
-      elStudyTrialStatus.style.color = '#F59E0B';
-    } else {
-      if (!assignment && !hasValidParticipantId) {
-        elStudyTrialStatus.textContent = 'Enter a participant code and choose the assigned order before this round.';
-        elStudyTrialStatus.style.color = '';
-      } else if (!hasValidParticipantId) {
-        elStudyTrialStatus.textContent = 'Enter a valid participant code (P01–P999) before this round.';
-        elStudyTrialStatus.style.color = '';
-      } else if (!assignment) {
-        elStudyTrialStatus.textContent = 'Choose the assigned order to see this round’s tool and topic.';
-        elStudyTrialStatus.style.color = '';
-      } else if (lastTrial) {
-        elStudyTrialStatus.textContent = 'Ratings saved. Set the next round, or finish this session after Round 2.';
-        elStudyTrialStatus.style.color = '#10B981';
-      } else {
-        elStudyTrialStatus.textContent = 'Ready. Finish the 15-minute browsing activity before starting retrieval.';
-        elStudyTrialStatus.style.color = '';
-      }
-    }
-
-    // Records count
-    const trialCount = (studyManager._state && Array.isArray(studyManager._state.trials))
-      ? studyManager._state.trials.length
-      : 0;
-    elStudyRecordsCount.textContent = `${trialCount} ${trialCount === 1 ? 'trial' : 'trials'} saved on this device`;
-  }
-
-  function startStudyTimerLoop() {
-    if (studyTimerInterval) clearInterval(studyTimerInterval);
-    studyTimerInterval = setInterval(async () => {
-      if (!studyManager) return;
-      const active = studyManager.getActiveTrial();
-      if (!active || active.status !== 'active') {
-        stopStudyTimerLoop();
-        updateStudyUiFromState();
-        return;
-      }
-      const now = Date.now();
-      const remSec = Math.max(0, Math.ceil((active.deadlineTimestamp - now) / 1000));
-      elStudyBannerTimer.textContent = remSec + 's';
-
-      if (now >= active.deadlineTimestamp) {
-        await studyManager.checkDeadline();
-        stopStudyTimerLoop();
-        updateStudyUiFromState();
-      }
-    }, 500);
-  }
-
-  function stopStudyTimerLoop() {
-    if (studyTimerInterval) {
-      clearInterval(studyTimerInterval);
-      studyTimerInterval = null;
-    }
-  }
-
-  async function handleStudyStart() {
-    if (!studyManager) return;
-    if (!validateParticipantInput()) {
-      alert('Invalid participant ID. Must strictly match pseudonymous format P01–P999 without formula characters.');
-      return;
-    }
-    try {
-      const participantId = elStudyParticipantId.value.trim() || 'P01';
-      const state = studyManager._state;
-      const previousId = state ? state.lastCompletedTrialId : null;
-      const previousTrial = previousId && state && Array.isArray(state.trials)
-        ? state.trials.find((trial) => trial.trialId === previousId)
-        : null;
-      if (previousTrial && !previousTrial.tlx) {
-        throw new Error('Save the previous round’s workload ratings before starting another round.');
-      }
-      const sequence = elStudySequence.value;
-      const period = Number(elStudyPeriod.value) || 1;
-      const condition = elStudyCondition.value;
-      const topicPack = elStudyTopicPack.value;
-      const targetRevisitedDelay = elStudyTargetRevisited.checked;
-      const protocolDeviation = elStudyProtocolDeviation.checked;
-
-      await studyManager.startTrial({
-        participantId,
-        sequence,
-        period,
-        condition,
-        topicPack,
-        targetRevisitedDelay,
-        protocolDeviation
-      });
-
-      elStudyTargetRevisited.checked = false;
-      elStudyProtocolDeviation.checked = false;
-      updateStudyUiFromState();
-      closeStudyModal();
-    } catch (err) {
-      alert(err.message || 'Could not start study trial');
-    }
-  }
-
-  async function handleStudyStop() {
-    if (!studyManager) return;
-    await studyManager.abandonTrial();
-    stopStudyTimerLoop();
-    updateStudyUiFromState();
-  }
-
-  async function handleStudyFinishSession() {
-    if (!studyManager) return;
-    if (studyManager.getActiveTrial()) {
-      alert('End the active retrieval attempt before finishing the session.');
-      return;
-    }
-    const state = studyManager._state;
-    const lastId = state ? state.lastCompletedTrialId : null;
-    const lastTrial = lastId && state && Array.isArray(state.trials)
-      ? state.trials.find((trial) => trial.trialId === lastId)
-      : null;
-    if (lastTrial && !lastTrial.tlx) {
-      alert('Save the final round’s workload ratings before finishing the session.');
-      return;
-    }
-    if (!confirm('Finish researcher study session? This will audit-stamp the session and prevent accidental extra trials.')) {
-      return;
-    }
-    await studyManager.finishSession();
-    stopStudyTimerLoop();
-    updateStudyUiFromState();
-  }
-
-  async function handleStudyNewSession() {
-    if (!studyManager) return;
-    await studyManager.startNewSession();
-    elStudyParticipantId.value = '';
-    elStudySequence.value = '';
-    elStudyPeriod.value = '1';
-    elStudyTargetRevisited.checked = false;
-    elStudyProtocolDeviation.checked = false;
-    updateStudyUiFromState();
-  }
-
-  function toggleStudyDictionary() {
-    if (!elStudyDictPanel) return;
-    const isHidden = elStudyDictPanel.hidden;
-    if (isHidden) {
-      if (studyManager && typeof studyManager.getDataDictionaryText === 'function') {
-        const text = studyManager.getDataDictionaryText();
-        elStudyDictContent.textContent = text;
-      }
-      elStudyDictPanel.hidden = false;
-      elStudyDictToggleBtn.textContent = 'Hide Data Dictionary';
-    } else {
-      elStudyDictPanel.hidden = true;
-      elStudyDictToggleBtn.textContent = 'View Data Dictionary';
-    }
-  }
-
-  function handleStudyExportDictionary() {
-    if (!studyManager || typeof studyManager.getDataDictionaryText !== 'function') return;
-    const md = studyManager.getDataDictionaryText();
-    downloadFile(md, 'STUDY_DATA_DICTIONARY.md', 'text/markdown;charset=utf-8;');
-  }
-
-  function updateTlxValues() {
-    const sliders = getTlxSliders();
-    let total = 0;
-    let ratedCount = 0;
-    for (const slider of sliders) {
-      const valueElement = document.getElementById(`${slider.id}-val`);
-      const rated = tlxTouchedSliderIds.has(slider.id);
-      slider.setAttribute('aria-valuetext', rated ? `${slider.value} out of 100` : 'Not rated; choose a value from 0 to 100');
-      valueElement.textContent = rated ? slider.value : 'Not rated';
-      if (rated) {
-        total += Number(slider.value);
-        ratedCount += 1;
-      }
-    }
-    elStudySubmitTlxBtn.disabled = ratedCount !== sliders.length;
-    elTlxRawScore.textContent = ratedCount === sliders.length
-      ? `Raw TLX Summary: ${(total / sliders.length).toFixed(1)} / 100`
-      : `Rate all six scales to continue (${ratedCount}/6)`;
-  }
-
-  function getTlxSliders() {
-    return [elTlxMental, elTlxPhysical, elTlxTemporal, elTlxPerformance, elTlxEffort, elTlxFrustration];
-  }
-
-  function markTlxSliderRated(slider) {
-    tlxTouchedSliderIds.add(slider.id);
-    slider.classList.add('tlx-rated');
-    updateTlxValues();
-  }
-
-  async function handleStudySubmitTlx() {
-    if (!studyManager || !studyManager._state) return;
-    if (tlxTouchedSliderIds.size !== getTlxSliders().length) {
-      alert('Set all six workload ratings before saving.');
-      return;
-    }
-    const lastId = studyManager._state.lastCompletedTrialId;
-    if (!lastId) {
-      alert('No completed trial available to attach workload ratings.');
-      return;
-    }
-    const ratings = {
-      mentalDemand: Number(elTlxMental.value),
-      physicalDemand: Number(elTlxPhysical.value),
-      temporalDemand: Number(elTlxTemporal.value),
-      performance: Number(elTlxPerformance.value),
-      effort: Number(elTlxEffort.value),
-      frustration: Number(elTlxFrustration.value)
-    };
-    try {
-      await studyManager.submitTlx(lastId, ratings);
-      tlxTouchedSliderIds.clear();
-      tlxPromptTrialId = null;
-      updateStudyUiFromState();
-    } catch (err) {
-      alert(err.message || 'Could not submit NASA-TLX ratings');
-    }
-  }
-
-  function downloadFile(content, filename, mimeType) {
-    const blob = new Blob([content], { type: mimeType });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = filename;
-    document.body.appendChild(a);
-    a.click();
-    setTimeout(() => {
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-    }, 100);
-  }
-
-  function handleStudyExportCsv() {
-    if (!studyManager) return;
-    const csv = studyManager.generateTrialsCsv();
-    downloadFile(csv, 'study-trials.csv', 'text/csv;charset=utf-8;');
-  }
-
-  function handleStudyExportJson() {
-    if (!studyManager) return;
-    const jsonStr = studyManager.generateEventsJson();
-    downloadFile(jsonStr, 'study-events.json', 'application/json;charset=utf-8;');
-  }
-
-  async function handleStudyClearData() {
-    if (!studyManager) return;
-    if (!confirm('Permanently delete all stored study records and events? This action cannot be undone.')) {
-      return;
-    }
-    await studyManager.clearStudyRecords();
-    updateStudyUiFromState();
   }
 
   function syncHeaderAndInputs() {
@@ -931,7 +401,10 @@
 
     const treeLabel = `${summary.allTreesCount} Research ${summary.allTreesCount === 1 ? 'Tree' : 'Trees'}`;
     const visitLabel = `${summary.totalVisitsCount} ${summary.totalVisitsCount === 1 ? 'Visit' : 'Visits'}`;
-    elNodeCountBadge.textContent = `${treeLabel} · ${visitLabel}`;
+    const downloadSuffix = summary.totalDownloadsCount > 0
+      ? ` · ${summary.totalDownloadsCount} ${summary.totalDownloadsCount === 1 ? 'Download' : 'Downloads'}`
+      : '';
+    elNodeCountBadge.textContent = `${treeLabel} · ${visitLabel}${downloadSuffix}`;
 
     const visibleItemsCount = summary.trees.length + summary.unattributedDownloads.length;
     if (visibleItemsCount === 0) {
@@ -1371,7 +844,7 @@
         const originLabel = n.originDomain || 'Source unavailable';
         const fname = n.filename || n.title || 'download';
         safeTitle = truncateText(fname, 24);
-        safeSubtitle = truncateText(`Downloaded from ${originLabel} • ${timeStr}`, 30);
+        safeSubtitle = truncateText(`Downloaded from ${originLabel} • ${timeStr}`, 38);
         ariaLabel = `Download: ${fname}, Downloaded from ${originLabel}, completed ${timeStr}`;
       } else {
         const hostname = uiLogic.getDomainLabel(n.url);
@@ -1381,6 +854,17 @@
       }
 
       g.setAttribute('aria-label', ariaLabel);
+
+      const tooltipEl = document.createElementNS(SVG_NS, 'title');
+      if (isDownload) {
+        const originLabel = n.originDomain || 'Source unavailable';
+        const fname = n.filename || n.title || 'download';
+        tooltipEl.textContent = `Download: ${fname}\nDownloaded from ${originLabel} • ${timeStr}`;
+      } else {
+        const hostname = uiLogic.getDomainLabel(n.url);
+        tooltipEl.textContent = `${n.title || n.url}\n${hostname} • ${timeStr}\nDouble-click to reopen in new tab`;
+      }
+      g.appendChild(tooltipEl);
 
       const rect = document.createElementNS(SVG_NS, 'rect');
       rect.setAttribute('class', 'node-pill');
@@ -1392,12 +876,23 @@
       rect.setAttribute('ry', '8');
       g.appendChild(rect);
 
+      const iconCenterX = -NODE_WIDTH / 2 + 16;
       const circle = document.createElementNS(SVG_NS, 'circle');
       circle.setAttribute('class', 'node-icon-circle');
-      circle.setAttribute('cx', String(-NODE_WIDTH / 2 + 16));
+      circle.setAttribute('cx', String(iconCenterX));
       circle.setAttribute('cy', '0');
-      circle.setAttribute('r', '5');
+      circle.setAttribute('r', isDownload ? '9' : '5');
       g.appendChild(circle);
+
+      if (isDownload) {
+        const dlArrow = document.createElementNS(SVG_NS, 'path');
+        dlArrow.setAttribute('class', 'node-download-arrow');
+        dlArrow.setAttribute(
+          'd',
+          `M ${iconCenterX} -4.5 V 2 M ${iconCenterX - 3} -0.5 L ${iconCenterX} 2.5 L ${iconCenterX + 3} -0.5 M ${iconCenterX - 3.5} 4.5 H ${iconCenterX + 3.5}`
+        );
+        g.appendChild(dlArrow);
+      }
 
       if (n.isActiveHead) {
         const activeDot = document.createElementNS(SVG_NS, 'circle');
@@ -1408,16 +903,17 @@
         g.appendChild(activeDot);
       }
 
+      const textX = String(-NODE_WIDTH / 2 + (isDownload ? 32 : 30));
       const textTitle = document.createElementNS(SVG_NS, 'text');
       textTitle.setAttribute('class', 'node-text-title');
-      textTitle.setAttribute('x', String(-NODE_WIDTH / 2 + 30));
+      textTitle.setAttribute('x', textX);
       textTitle.setAttribute('y', '-3');
       textTitle.textContent = safeTitle;
       g.appendChild(textTitle);
 
       const textSub = document.createElementNS(SVG_NS, 'text');
       textSub.setAttribute('class', 'node-text-sub');
-      textSub.setAttribute('x', String(-NODE_WIDTH / 2 + 30));
+      textSub.setAttribute('x', textX);
       textSub.setAttribute('y', '13');
       textSub.textContent = safeSubtitle;
       g.appendChild(textSub);
@@ -1425,6 +921,12 @@
       g.addEventListener('click', (e) => {
         e.stopPropagation();
         selectNode(n.id, true);
+      });
+
+      g.addEventListener('dblclick', (e) => {
+        e.stopPropagation();
+        if (isDownload || uiLogic.isDownloadNode(n)) return;
+        reopenUrl(n.url);
       });
 
       g.addEventListener('keydown', (e) => {

@@ -1,7 +1,7 @@
-# Spatial Browser History — Release Notes v2.1.0
+# Spatial Browser History — Release Notes v2.2.0
 
-**Release Version:** `2.1.0`  
-**Date:** 2026-11-21  
+**Release Version:** `2.2.0`  
+**Date:** 2026-12-07  
 **Manifest Format:** Manifest V3 (Cross-browser for Google Chrome & Mozilla Firefox)  
 **License:** Private / Academic Project  
 
@@ -11,8 +11,8 @@
 
 | Browser | Minimum Version Declared | Runtime Verification Target | Status |
 | :--- | :--- | :--- | :--- |
-| **Google Chrome** | **109.0+** (`minimum_chrome_version: "109"`) | Chrome `157.0.8103.80` | **Verified (0 errors, 0 warnings)** |
-| **Mozilla Firefox** | **115.0+** (`strict_min_version: "115.0"`) | Firefox `160.0.1` (and `115.0` ESR) | **Verified (0 errors, 0 warnings)** |
+| **Google Chrome** | **109.0+** (`minimum_chrome_version: "109"`) | Chrome `158.0.8127.108` | **Verified (0 errors, 0 warnings)** |
+| **Mozilla Firefox** | **115.0+** (`strict_min_version: "115.0"`) | Firefox `161.0.1` (and `115.0` ESR) | **Verified (0 errors, 0 warnings)** |
 
 ---
 
@@ -22,9 +22,9 @@ All distribution packages are generated deterministically with zero external dep
 
 | Deliverable | Path | Size | SHA-256 Hash |
 | :--- | :--- | :--- | :--- |
-| **Chrome Release Archive** | `outputs/chrome/spatial-browser-history-extension.zip` | 62,963 bytes | `516fc543a7135617923f5fd482006d0082b62099fab0237c98500e54ded930e2` |
-| **Firefox Release Archive** | `outputs/firefox/spatial-browser-history-firefox.zip` | 62,922 bytes | `cf07f7ef655938fc7c48e69caa950ca7ac81982ce08de678eae5dfe92206b270` |
-| **Firefox Add-on Package** | `outputs/firefox/spatial-browser-history-firefox.xpi` | 62,922 bytes | `cf07f7ef655938fc7c48e69caa950ca7ac81982ce08de678eae5dfe92206b270` |
+| **Chrome Release Archive** | `outputs/chrome/spatial-browser-history-extension.zip` | 47,439 bytes | `93fd5688d60d7557b29681847fffd1dbe994b44a956ce4818499ca432d06ddcb` |
+| **Firefox Release Archive** | `outputs/firefox/spatial-browser-history-firefox.zip` | 47,400 bytes | `98df10c1c54b1034e7f3eef9a284f7917eebabe032fdb1bfadedf407473b912d` |
+| **Firefox Add-on Package** | `outputs/firefox/spatial-browser-history-firefox.xpi` | 47,400 bytes | `98df10c1c54b1034e7f3eef9a284f7917eebabe032fdb1bfadedf407473b912d` |
 | **Chrome Unpacked Build** | `outputs/chrome/unpacked/` | Directory | Matches zip contents byte-for-byte |
 | **Firefox Unpacked Build** | `outputs/firefox/unpacked/` | Directory | Matches zip/xpi contents byte-for-byte |
 
@@ -44,7 +44,7 @@ All distribution packages are generated deterministically with zero external dep
 5. In the file picker, select:
    `D:\Projects\HCI Project\outputs\chrome\unpacked`
    *(Alternatively, extract `outputs/chrome/spatial-browser-history-extension.zip` into a directory and select that folder).*
-6. Confirm that **Spatial Browser History** appears in the extensions list with version `2.1.0` and no errors.
+6. Confirm that **Spatial Browser History** appears in the extensions list with version `2.2.0` and no errors.
 7. Click the toolbar action icon to launch the history map. Click it again from another tab to verify single-tab focus behavior.
 
 ---
@@ -73,27 +73,20 @@ All distribution packages are generated deterministically with zero external dep
 
 ---
 
-## 4. Key Capabilities & Architectural Highlights
+## 4. Key Capabilities & Release Highlights (v2.2.0)
 
 - **Single-Tab Toolbar Behavior:** Clicking the browser toolbar action opens `index.html` in a new tab if absent, or immediately focuses the existing tab and its containing window if already open, eliminating duplicate map tabs.
-- **Robust Navigation Capture & Branch-Aware Engine:**
+- **Robust Navigation Capture & Rapid-Tab Clustering:**
   - Tracks top-level navigation, same-tab sequences, HTTP 302/301 redirects, and `history.pushState` SPA route updates.
   - Same-tab Back/Forward traversal branches subsequent navigations as siblings (`Wikipedia → Source A → Back → Source B`).
   - Symmetrical duplicate traversal invalidation severs cycles to clean root checkpoints.
-  - Links child tabs to opener tabs via `tab.openerTabId` and `webNavigation.onCreatedNavigationTarget`.
-  - Safely falls back to root checkpoints (`parentNodeId: null`, `isCheckpoint: true`) when openers are closed or untracked.
-- **Visual Sibling Branching & Reflow Layout Engine (v2.1.0 Enhancement):**
-  - Layout engine dynamically renders true sibling fan geometry in the detail view: siblings share the same horizontal depth level and are positioned with distinct, non-overlapping vertical offsets.
-  - Indented-column reflow layout for narrow screens (`<= 900px`) maintains bounded indents and readable node labels.
-- **Title Preservation Guard (v2.1.0 Enhancement):**
-  - Title updates strictly require a matching HTTP/HTTPS web URL. Extension pages (`chrome-extension://`, `moz-extension://`) and browser URLs (`about:`, `chrome://`) never overwrite the title of the last visited web page.
-- **Opt-in User Study Controller & Private Export Engine (v2.1.0 Feature):**
-  - Built-in local study controller for Within-Subject Design (WSD) usability studies.
-  - Balanced $2 \times 2$ Latin Square order enforcement (Condition A Chrome History vs. Condition B Spatial History map; Topic Pack X Solar Energy vs. Topic Pack Y Olympic Games).
-  - 6-dimension NASA-TLX cognitive workload assessment with step-5 increments and automated score computation.
-  - Zero-URL privacy boundary: CSV and JSON export strips/hashes all raw URLs, queries, fragments, and numeric tab IDs.
-  - Server HTTP 302 redirect destination capture, meta-refresh redirect collapsing, and signal-level rapid-open deduplication.
-- **Download Provenance Attribution:** Completed downloads resolve to initiating source pages strictly via referrer matching ($|M|=1$), recording only non-sensitive filename and originating domain (`originDomain`).
+  - Awaits in-flight opener queues (`tabQueues` / `pendingOpenerSettlements`) and preserves `recentClosedTabNodes` so rapidly spawned `target="_blank"` child tabs stay grouped in one cluster even when the opener closes early.
+- **Reliable Download Attribution & SVG Visualization (v2.2.0 Enhancement):**
+  - Captures completed downloads across full referrers, browser default `strict-origin-when-cross-origin` origin-only referrers (common on CDN images and PDFs), inline PDF viewer saves where `referrer` is empty but the file URL matches an active/open tab, and `blob:`/`data:` downloads.
+  - Preserves privacy and zero-guess safety boundaries: omits raw CDN URLs and filesystem paths, isolates `rel="noreferrer"` / missing-source items to **Unattributed Downloads** (`"Source unavailable"`), and rejects ambiguous multi-tab referrer guesses.
+  - Renders attributed downloads directly inside the Research Tree SVG (`#map-svg`) with dashed emerald pills, download arrow icons, full-title `<title>` tooltips, and the provenance drawer.
+- **Clean Extension UI (Study Mode Removed for Pen-and-Paper Evaluations):**
+  - Removed the built-in **Study Mode** button, banner, modal, and background study runtime modules so participants see only the core Spatial Browser History explorer.
 - **Local-First Storage & Schema V2:** Stored entirely in `chrome.storage.local` / `browser.storage.local` with stable `treeId`, node types, and serialized read-modify-write storage queue. Zero remote telemetry, zero `innerHTML`.
 
 ---
@@ -102,20 +95,17 @@ All distribution packages are generated deterministically with zero external dep
 
 ### Automated Test Suite
 Run command: `npm test`  
-Result: **81 passed, 0 failed**
+Result: **69 passed, 0 failed**
 - Build, Manifest, CSP, Parity, and Archive Integrity: **12 tests passed**
-- Navigation Tracker, Sibling Branching, Session Safety & Storage V2: **35 tests passed**
+- Navigation Tracker, Opener Clustering, Download Attribution & Storage V2: **39 tests passed**
 - Research Tree Explorer UI, Reflow Layout, Contrast, and Security: **14 tests passed**
 - Branching Layout & Reflow Geometry: **4 tests passed**
-- User Study Controller, Latin Square, NASA-TLX & Privacy Boundaries: **16 tests passed**
 
 ### Cross-Browser End-to-End Test Records
 Verified via automated runtime harness in isolated profiles:
-- **Google Chrome `157.0.8103.80`:**
-  - Automated run log: [`chrome-task18-e2e.log`](test-results/chrome-task18-e2e.log) — **0 errors, 0 warnings**
-  - Detail Branch Screenshots: [`chrome-branch-desktop.png`](test-results/chrome-branch-desktop.png) (`1280x800`), [`chrome-branch-reflow.png`](test-results/chrome-branch-reflow.png) (`480x800`)
-  - Unanswered NASA-TLX UI Screenshot: [`chrome-study-tlx-unanswered.png`](test-results/chrome-study-tlx-unanswered.png)
-- **Mozilla Firefox `160.0.1`:**
-  - Automated run log: [`firefox-task18-e2e.log`](test-results/firefox-task18-e2e.log) — **0 errors, 0 warnings**
-  - Detail Branch Screenshots: [`firefox-branch-desktop.png`](test-results/firefox-branch-desktop.png), [`firefox-branch-reflow.png`](test-results/firefox-branch-reflow.png)
-  - Unanswered NASA-TLX UI Screenshot: [`firefox-study-tlx-unanswered.png`](test-results/firefox-study-tlx-unanswered.png)
+- **Google Chrome `158.0.8127.108`:**
+  - Automated run log: [`chrome-e2e.log`](test-results/chrome-e2e.log) — **0 errors, 0 warnings**
+  - Overview & Detail Screenshots: [`chrome-overview-desktop.png`](test-results/chrome-overview-desktop.png), [`chrome-detail-desktop.png`](test-results/chrome-detail-desktop.png), [`chrome-detail-narrow.png`](test-results/chrome-detail-narrow.png)
+- **Mozilla Firefox `161.0.1`:**
+  - Automated run log: [`firefox-e2e.log`](test-results/firefox-e2e.log) — **0 errors, 0 warnings**
+  - Overview & Detail Screenshots: [`firefox-overview-desktop.png`](test-results/firefox-overview-desktop.png), [`firefox-detail-desktop.png`](test-results/firefox-detail-desktop.png), [`firefox-detail-narrow.png`](test-results/firefox-detail-narrow.png)

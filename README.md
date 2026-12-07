@@ -2,14 +2,14 @@
 
 A local-first browser extension for Google Chrome and Mozilla Firefox that helps students and researchers retrace a best-effort path through pages they visited and reopen useful URLs.
 
-> **Current Stable Release:** [`v2.1.0`](https://github.com/TanmayTejaswi/spatial-browser/releases/tag/v2.1.0) — Cross-browser Manifest V3 release verified in Google Chrome 157 and Mozilla Firefox 160 ([Release Notes](RELEASE_NOTES.md) · [Changelog](CHANGELOG.md))  
-> **Study Readiness:** The current working copy passes 81 automated checks and isolated Chrome/Firefox runtime verification, including the course-material alignment follow-up. Human sessions still require supervisor/institution approval. See the [Task 18 report](task%20output%20overview/task-18-output.md), [study plan](docs/USER_STUDY_PLAN.md), [Study Runbook](docs/STUDY_PROTOCOL.md), and [course-material alignment review](docs/MATERIALS_ALIGNMENT_REVIEW.md).
+> **Current Stable Release:** [`v2.2.0`](https://github.com/TanmayTejaswi/spatial-browser/releases/tag/v2.2.0) — Cross-browser Manifest V3 release verified in Google Chrome 158 and Mozilla Firefox 161 ([Release Notes](RELEASE_NOTES.md) · [Changelog](CHANGELOG.md))  
 
 ## Project Status & Completed Deliverables
 
-- **Stable Release (`v2.1.0` — Tagged & Published):**
-  - Cross-browser MV3 packages declare Chrome 109+ and Firefox 115.0+ (`81 passed, 0 failed`; isolated-profile runtime E2E suites passed on Google Chrome 157.0.8103.80 and Mozilla Firefox 160.0.1). Task 14 verified Firefox 115.0 ESR. Branded Chrome 109 remains unverified after the Task 17 environment-limited attempt.
-  - Prebuilt `.zip` / `.xpi` archives and `SHA256SUMS` checksums are published under [GitHub Releases (`v2.1.0`)](https://github.com/TanmayTejaswi/spatial-browser/releases/tag/v2.1.0).
+- **Stable Release (`v2.2.0` — Tagged & Published):**
+  - Cross-browser MV3 packages declare Chrome 109+ and Firefox 115.0+ (`69 passed, 0 failed`; isolated-profile runtime E2E suites passed on Google Chrome `158.0.8127.108` and Mozilla Firefox `161.0.1` with 0 errors and 0 warnings; Task 14 also verified Firefox 115.0 ESR).
+  - Enhanced download provenance attribution (handling `strict-origin-when-cross-origin` origin referrers, inline PDF viewer saves, `blob:`/`data:` assets, and `in_progress` delta context) with distinct SVG download icons and tooltips, synchronized opener-tab clustering, and removal of the built-in Study Mode UI/runtime for streamlined pen-and-paper evaluations.
+  - Prebuilt `.zip` / `.xpi` archives and `SHA256SUMS` checksums are published under [GitHub Releases (`v2.2.0`)](https://github.com/TanmayTejaswi/spatial-browser/releases/tag/v2.2.0).
 - **Completed Milestones & Features (`v2.1.0`):**
   - **Accepted Milestone (Milestone 11 / Task 11):** Schema V2, crash-safe migration, sibling branching, startup safety, and distinct-host download provenance are accepted after the Section 56 Chrome/Firefox checks and Section 57 lead review.
   - **Accepted Narrow-Map Legibility (Milestone 12 / Task 12):** Build, 61 automated checks (`12` build, `35` tracker, `14` UI), and Chrome/Firefox E2E pass with responsive reflow layout (`fitScale = 1.05`, `effectiveTitleFontSize = 13.7px`, `renderedTitleHeight >= 10px`), `12 -> 12` node restart persistence, and 0 errors/warnings. See [task-12.md](task%20output%20overview/tasks/task-12.md) and [Task 12 acceptance](task%20output%20overview/task-12-output.md#12-lead-acceptance--task-12-complete-task-13-assigned-2026-11-13).
